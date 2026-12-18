@@ -1,0 +1,8 @@
+pkg.name: targets/ble_tgt
+pkg.type: target
+pkg.description: 
+pkg.author: 
+pkg.homepage: 
+
+pkg.cflags:
+    - "-D__int64_t_defined=1"
