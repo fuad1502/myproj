@@ -1,6 +1,10 @@
-#include "sysinit/sysinit.h"
-#include "os/os.h"
+#include "host/ble_gap.h"
 #include "host/ble_hs.h"
+#include "host/ble_hs_id.h"
+#include "host/ble_ibeacon.h"
+#include "nimble/ble.h"
+#include "os/os.h"
+#include "sysinit/sysinit.h"
 
 /**
  * Depending on the type of package, there are different
@@ -21,21 +25,47 @@
  * Architecture is set by the BSP/MCU combination.
  */
 
-int
-main(int argc, char **argv)
-{
-    /* Perform some extra setup if we're running in the simulator. */
+static void ble_app_set_addr(void) {
+  ble_addr_t addr;
+  ble_hs_id_gen_rnd(1, &addr);
+  ble_hs_id_set_rnd(addr.val);
+}
+
+static void ble_app_advertise(void) {
+  struct ble_gap_adv_params adv_params;
+  uint8_t uuid128[16];
+  int rc;
+
+  memset(uuid128, 0x11, sizeof uuid128);
+  rc = ble_ibeacon_set_adv_data(uuid128, 2, 10, 0);
+  assert(rc == 0);
+
+  adv_params = (struct ble_gap_adv_params){0};
+  rc = ble_gap_adv_start(BLE_OWN_ADDR_RANDOM, NULL, BLE_HS_FOREVER, &adv_params,
+                         NULL, NULL);
+  assert(rc == 0);
+}
+
+static void ble_app_on_sync(void) {
+  ble_app_set_addr();
+  ble_app_advertise();
+}
+
+int main(int argc, char **argv) {
+  /* Perform some extra setup if we're running in the simulator. */
 #ifdef ARCH_sim
-    mcu_sim_parse_args(argc, argv);
+  mcu_sim_parse_args(argc, argv);
 #endif
 
-    /* Initialize all packages. */
-    sysinit();
+  /* Initialize all packages. */
+  sysinit();
 
-    /* As the last thing, process events from default event queue. */
-    while (1) {
-        os_eventq_run(os_eventq_dflt_get());
-    }
+  ble_hs_cfg.sync_cb = ble_app_on_sync;
 
-    return 0;
+  /* As the last thing, process events from default event queue. */
+  while (1) {
+    os_eventq_run(os_eventq_dflt_get());
+  }
+
+  return 0;
 }
